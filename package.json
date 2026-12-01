@@ -1,0 +1,14 @@
+{
+  "name": "familiequiz",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 5173",
+    "build": "python3 scripts/build_static.py",
+    "generate:questions": "python3 scripts/generate_questions.py",
+    "validate:questions": "python3 scripts/validate_questions.py",
+    "seed:supabase": "node supabase/seed.mjs",
+    "check": "npm run validate:questions && npm run build && python3 scripts/static_check.py"
+  }
+}
