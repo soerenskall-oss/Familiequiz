@@ -91,7 +91,9 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 @media (hover: hover) and (pointer: fine) {
   .answer-button:hover:not(:disabled) { border-color: var(--category-color); background: color-mix(in srgb, var(--category-color) 12%, #121a38); transform: translateY(-2px); }
 }
-.answer-button:focus-visible { outline: 3px solid color-mix(in srgb, var(--category-color) 65%, white); outline-offset: 3px; }
+.answer-button:focus-visible { outline: 2px solid #8fa3ff; outline-offset: 2px; }
+.answer-button:not(.correct):not(.wrong) { border-color: #34416c; background: #121a38; }
+@media (hover: none) { .answer-button:focus { outline: none; } }
 .answer-letter { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #252f57; color: #b9c4e7; font-weight: 900; }
 .answer-button.correct { border-color: #39d990; background: #123d35; }
 .answer-button.correct .answer-letter { background: #26a96d; color: white; }

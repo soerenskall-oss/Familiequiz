@@ -77,7 +77,7 @@ function bankQualityError(questions) {
   const ohm = questions.filter((question) => /ohms lov/i.test(`${question.question} ${question.explanation}`))
   const vague = questions.filter((question) => /forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst/i.test(question.question))
   if (pureMath.length) return `Spørgebanken indeholder ${pureMath.length} rene matematikspørgsmål.`
-  if (ohm.length > 1) return `Spørgebanken indeholder ${ohm.length} spørgsmål om Ohms lov.`
+  if (ohm.length !== 1) return `Spørgebanken skal indeholde præcis ét spørgsmål om Ohms lov, men indeholder ${ohm.length}.`
   if (vague.length > 2) return `Spørgebanken indeholder ${vague.length} vage associationsspørgsmål.`
   return ''
 }
@@ -125,7 +125,7 @@ async function loadQuestions() {
       console.warn('Supabase kunne ikke indlæses; bruger lokal bank.', error)
     }
   }
-  const response = await fetch('/data/questions.json')
+  const response = await fetch('/data/questions.json?v=1.2.1', { cache: 'no-store' })
   if (!response.ok) throw new Error('Den lokale spørgebank kunne ikke indlæses.')
   const questions = await response.json()
   const qualityError = bankQualityError(questions)
@@ -310,7 +310,7 @@ root.addEventListener('click', (event) => {
   if (action === 'choose-player') choosePlayer(button.dataset.id)
   if (action === 'pick-player') pickPlayer()
   if (action === 'choose-category') chooseCategory(button.dataset.category)
-  if (action === 'answer' && state.screen === 'question') { state.selectedIndex = Number(button.dataset.index); state.screen = 'result'; render() }
+  if (action === 'answer' && state.screen === 'question') { button.blur(); state.selectedIndex = Number(button.dataset.index); state.screen = 'result'; render() }
   if (action === 'continue') continueAfterAnswer()
 })
 

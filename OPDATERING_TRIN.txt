@@ -1,0 +1,24 @@
+FAMILIEQUIZ 1.2.1 - RETTELSE
+
+GITHUB
+1. Pak ZIP-filen ud.
+2. I GitHub: Add file -> Upload files.
+3. Træk ALT indhold fra mappen Familiequiz_v1.2.1_patch ind i uploadfeltet.
+4. Filerne skal overskrive app.js, styles.css, data/, dist/, scripts/ og supabase/.
+5. Klik Commit changes. Vercel deployer automatisk.
+
+SUPABASE
+1. Åbn supabase/update_questions.sql fra denne pakke.
+2. Kopiér hele filen ind i Supabase SQL Editor.
+3. Klik Run én gang.
+4. Resultatet skal vise antal_spoergsmaal = 1000.
+
+KONTROLLERET
+- 1.000 spørgsmål
+- 0 rene matematikspørgsmål
+- præcis 1 spørgsmål om Ohms lov
+- 0 vage associationsspørgsmål
+- ingen synlige sværhedsstjerner
+- ingen svar er markeret før valg
+- lokal bank hentes uden browsercache
+- data/questions.json og dist/data/questions.json er identiske
