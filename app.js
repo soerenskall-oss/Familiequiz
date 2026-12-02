@@ -7,8 +7,23 @@ const CATEGORIES = [
   { id: 'fun', name: 'Sjov & blandet', color: '#f2994a', icon: '🎲', description: 'Sport, mad, gåder og overraskelser' },
 ]
 
+// Databasen bruger farvenavne som kategori-id'er. Den lokale reservebank og
+// brugerfladen bruger semantiske id'er. Begge formater accepteres, så appen
+// også kan læse ældre eller lokalt genererede datasæt.
+const SUPABASE_TO_APP_CATEGORY = {
+  blue: 'world',
+  green: 'nature',
+  red: 'science',
+  yellow: 'culture',
+  purple: 'history',
+  orange: 'fun',
+}
+
 const state = {
-  players: [emptyPlayer(), emptyPlayer()],
+  // Brug rigtige startværdier i stedet for visuelle placeholders. Tidligere
+  // lignede felterne "Marius" og "Far", men deres faktiske værdier var tomme,
+  // så valideringen holdt Start spillet-knappen deaktiveret.
+  players: [emptyPlayer('Marius'), emptyPlayer('Far')],
   questions: [],
   source: null,
   loadingError: '',
@@ -21,17 +36,65 @@ const state = {
 
 const root = document.querySelector('#root')
 const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' })[char])
-function emptyPlayer() { return { id: crypto.randomUUID(), name: '', age: 8 } }
+function emptyPlayer(name = '') { return { id: crypto.randomUUID(), name, age: 8 } }
 function ageGroupFor(age) { return age <= 9 ? '8-9' : age <= 12 ? '10-12' : age <= 15 ? '13-15' : '16+' }
 function categoryById(id) { return CATEGORIES.find((category) => category.id === id) }
 function randomItem(items) { return items[Math.floor(Math.random() * items.length)] }
 function activePlayer() { return state.players.find((player) => player.id === state.activePlayerId) ?? null }
 function setupIsValid() { return state.players.length >= 2 && state.players.every((player) => player.name.trim() && player.age >= 8 && player.age <= 120) }
+function setupValidationMessage() {
+  if (state.players.some((player) => !player.name.trim())) return 'Skriv et navn til alle spillere.'
+  if (state.players.some((player) => player.age < 8 || player.age > 120)) return 'Alder skal være mellem 8 og 120 år.'
+  return ''
+}
+
+// Den eksterne database kan stadig indeholde en ældre spørgebank. Afvis den,
+// hvis den bryder de redaktionelle regler, og brug den kuraterede lokale bank,
+// indtil Supabase er opdateret med den medfølgende SQL-fil.
+function isPureMathQuestion(text) {
+  if (/ohms lov/i.test(text)) return false
+  return [
+    /(?:^|\s)\d+(?:[,.]\d+)?\s*(?:\+|−|-|×|÷|\/)\s*\d+/,
+    /^Hvad er \d/i,
+    /Hvor mange minutter er \d+ timer/i,
+    /klodser.*hvor mange.*i alt/i,
+    /hjørner har \d+ trekanter/i,
+    /billetter koster.*tilsammen/i,
+    /cirkel på 360°.*lige store dele/i,
+    /sættes \d+ % ned/i,
+    /hvor mange håndtryk/i,
+    /hvad er \d+ % af/i,
+    /hvor mange forskellige par kan dannes/i,
+    /medianen af/i,
+    /hvor mange diagonaler/i,
+    /næste tal i (?:række|rækken)/i,
+  ].some((pattern) => pattern.test(text))
+}
+
+function bankQualityError(questions) {
+  if (!Array.isArray(questions) || questions.length !== 1000) return 'Spørgebanken skal indeholde præcis 1.000 spørgsmål.'
+  const pureMath = questions.filter((question) => isPureMathQuestion(question.question))
+  const ohm = questions.filter((question) => /ohms lov/i.test(`${question.question} ${question.explanation}`))
+  const vague = questions.filter((question) => /forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst/i.test(question.question))
+  if (pureMath.length) return `Spørgebanken indeholder ${pureMath.length} rene matematikspørgsmål.`
+  if (ohm.length > 1) return `Spørgebanken indeholder ${ohm.length} spørgsmål om Ohms lov.`
+  if (vague.length > 2) return `Spørgebanken indeholder ${vague.length} vage associationsspørgsmål.`
+  return ''
+}
+function updateSetupControls() {
+  const start = document.querySelector('#start-game')
+  if (start) start.disabled = !setupIsValid() || !state.questions.length
+  const message = document.querySelector('#setup-message')
+  if (message) {
+    message.textContent = setupValidationMessage()
+    message.hidden = !message.textContent
+  }
+}
 
 function mapRow(row) {
   return {
     id: row.id,
-    category: row.category,
+    category: SUPABASE_TO_APP_CATEGORY[row.category] ?? row.category,
     ageGroup: row.age_group,
     minAge: row.min_age,
     difficulty: row.difficulty,
@@ -45,22 +108,29 @@ function mapRow(row) {
 
 async function loadQuestions() {
   const config = window.FAMILIEQUIZ_CONFIG ?? {}
-  if (config.supabaseUrl && config.supabaseAnonKey) {
+  const supabaseKey = config.supabasePublishableKey ?? config.supabaseAnonKey
+  if (config.supabaseUrl && supabaseKey) {
     try {
       const select = 'id,category,age_group,min_age,difficulty,question,options,correct_index,explanation,emoji'
       const response = await fetch(`${config.supabaseUrl}/rest/v1/questions?select=${select}&order=id&limit=1000`, {
-        headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${config.supabaseAnonKey}` },
+        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
       })
       if (!response.ok) throw new Error(`Supabase svarede ${response.status}`)
       const rows = await response.json()
-      if (rows.length) return { questions: rows.map(mapRow), source: 'supabase' }
+      const questions = rows.map(mapRow)
+      const qualityError = bankQualityError(questions)
+      if (qualityError) throw new Error(qualityError)
+      return { questions, source: 'supabase' }
     } catch (error) {
       console.warn('Supabase kunne ikke indlæses; bruger lokal bank.', error)
     }
   }
   const response = await fetch('/data/questions.json')
   if (!response.ok) throw new Error('Den lokale spørgebank kunne ikke indlæses.')
-  return { questions: await response.json(), source: 'local' }
+  const questions = await response.json()
+  const qualityError = bankQualityError(questions)
+  if (qualityError) throw new Error(`Den lokale spørgebank blev afvist: ${qualityError}`)
+  return { questions, source: 'local' }
 }
 
 function playerPills() {
@@ -72,6 +142,7 @@ function playerPills() {
 }
 
 function setupScreen() {
+  const validationMessage = setupValidationMessage()
   return `<section class="panel setup-panel">
     <div class="eyebrow">QUIZMASTER TIL JERES SPILLEPLADE</div>
     <h1>Hvem spiller med?</h1>
@@ -79,7 +150,7 @@ function setupScreen() {
     <div class="setup-list">
       ${state.players.map((player, index) => `<div class="player-row">
         <div class="number-badge">${index + 1}</div>
-        <label><span>Navn</span><input data-field="name" data-id="${player.id}" value="${escapeHtml(player.name)}" placeholder="${index === 0 ? 'Marius' : 'Far'}" maxlength="24" autocomplete="off" /></label>
+        <label><span>Navn</span><input data-field="name" data-id="${player.id}" value="${escapeHtml(player.name)}" placeholder="Skriv navn" maxlength="24" autocomplete="off" /></label>
         <label class="age-field"><span>Alder</span><input data-field="age" data-id="${player.id}" type="number" min="8" max="120" value="${player.age}" /></label>
         ${state.players.length > 2 ? `<button class="remove-button" data-action="remove-player" data-id="${player.id}" type="button" aria-label="Fjern spiller ${index + 1}">×</button>` : '<span></span>'}
       </div>`).join('')}
@@ -88,6 +159,7 @@ function setupScreen() {
       <button class="secondary-button" data-action="add-player" type="button" ${state.players.length >= 6 ? 'disabled' : ''}>＋ Tilføj spiller</button>
       <button class="primary-button" id="start-game" data-action="start-game" type="button" ${!setupIsValid() || !state.questions.length ? 'disabled' : ''}>${state.questions.length ? 'Start spillet →' : 'Indlæser spørgsmål…'}</button>
     </div>
+    <p class="setup-message" id="setup-message" role="status" ${validationMessage ? '' : 'hidden'}>${validationMessage}</p>
     <div class="bank-status"><span class="status-dot ${state.questions.length ? 'online' : ''}"></span>${state.questions.length ? `${state.questions.length.toLocaleString('da-DK')} spørgsmål klar · ${state.source === 'supabase' ? 'Supabase' : 'lokal bank'}` : 'Forbinder til spørgebanken'}</div>
   </section>`
 }
@@ -122,7 +194,6 @@ function questionScreen() {
     <div class="question-meta"><span class="category-tag"><span>${category.icon}</span>${category.name}</span><span>${escapeHtml(player.name)} · ${player.age} år</span><button class="text-button" data-action="pick-player" type="button">Skift spiller</button></div>
     <article class="question-card">
       <div class="question-emoji" aria-hidden="true">${question.emoji}</div>
-      <div class="difficulty" aria-label="Sværhedsgrad ${question.difficulty} af 3">${[1,2,3].map((level) => `<span class="${level <= question.difficulty ? 'filled' : ''}">★</span>`).join('')}</div>
       <h1>${escapeHtml(question.question)}</h1>
       <div class="answer-grid">${question.options.map((option, index) => {
         const answer = result && index === question.correctIndex
@@ -225,8 +296,7 @@ root.addEventListener('input', (event) => {
   if (!player) return
   if (input.dataset.field === 'name') player.name = input.value
   if (input.dataset.field === 'age') player.age = Number(input.value)
-  const start = document.querySelector('#start-game')
-  if (start) start.disabled = !setupIsValid() || !state.questions.length
+  updateSetupControls()
 })
 
 root.addEventListener('click', (event) => {

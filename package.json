@@ -1,14 +1,16 @@
 {
   "name": "familiequiz",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 5173",
     "build": "python3 scripts/build_static.py",
+    "build:supabase-sql": "python3 scripts/build_supabase_sql.py",
     "generate:questions": "python3 scripts/generate_questions.py",
     "validate:questions": "python3 scripts/validate_questions.py",
+    "test:flow": "node scripts/quiz_flow_smoke.mjs",
     "seed:supabase": "node supabase/seed.mjs",
-    "check": "npm run validate:questions && npm run build && python3 scripts/static_check.py"
+    "check": "npm run validate:questions && npm run test:flow && npm run build:supabase-sql && npm run build && python3 scripts/static_check.py"
   }
 }
