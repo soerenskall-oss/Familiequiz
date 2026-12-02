@@ -125,7 +125,7 @@ async function loadQuestions() {
       console.warn('Supabase kunne ikke indlæses; bruger lokal bank.', error)
     }
   }
-  const response = await fetch('/data/questions.json?v=1.3.0', { cache: 'no-store' })
+  const response = await fetch('/data/questions.json?v=1.3.1', { cache: 'no-store' })
   if (!response.ok) throw new Error('Den lokale spørgebank kunne ikke indlæses.')
   const questions = await response.json()
   const qualityError = bankQualityError(questions)
