@@ -75,10 +75,10 @@ function bankQualityError(questions) {
   if (!Array.isArray(questions) || questions.length !== 1000) return 'Spørgebanken skal indeholde præcis 1.000 spørgsmål.'
   const pureMath = questions.filter((question) => isPureMathQuestion(question.question))
   const ohm = questions.filter((question) => /ohms lov/i.test(`${question.question} ${question.explanation}`))
-  const vague = questions.filter((question) => /forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst/i.test(question.question))
+  const vague = questions.filter((question) => /forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst|hører til|Hvilken type værk|Hvilket udsagn beskriver|central del af/i.test(question.question))
   if (pureMath.length) return `Spørgebanken indeholder ${pureMath.length} rene matematikspørgsmål.`
   if (ohm.length !== 1) return `Spørgebanken skal indeholde præcis ét spørgsmål om Ohms lov, men indeholder ${ohm.length}.`
-  if (vague.length > 2) return `Spørgebanken indeholder ${vague.length} vage associationsspørgsmål.`
+  if (vague.length) return `Spørgebanken indeholder ${vague.length} skabelonspørgsmål.`
   return ''
 }
 function updateSetupControls() {
@@ -125,7 +125,7 @@ async function loadQuestions() {
       console.warn('Supabase kunne ikke indlæses; bruger lokal bank.', error)
     }
   }
-  const response = await fetch('/data/questions.json?v=1.2.1', { cache: 'no-store' })
+  const response = await fetch('/data/questions.json?v=1.3.0', { cache: 'no-store' })
   if (!response.ok) throw new Error('Den lokale spørgebank kunne ikke indlæses.')
   const questions = await response.json()
   const qualityError = bankQualityError(questions)

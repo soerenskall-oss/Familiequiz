@@ -33,7 +33,7 @@ PURE_MATH_PATTERNS = [
     r"hvor mange diagonaler",
     r"næste tal i (?:række|rækken)",
 ]
-VAGUE_ASSOCIATION = re.compile(r"forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst", re.I)
+VAGUE_ASSOCIATION = re.compile(r"forbind(?:er man|es).*?(?:med|især)|associeres|kendetegner bedst|hører til|Hvilken type værk|Hvilket udsagn beskriver|central del af", re.I)
 
 
 def is_pure_math_question(text):
